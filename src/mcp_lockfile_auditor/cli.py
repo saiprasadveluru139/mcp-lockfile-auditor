@@ -8,9 +8,37 @@ from pathlib import Path
 
 from .client import ServerCommunicationError, StandardInputOutputServerClient
 from .auditor import collect_audit_warnings_for_tools, compare_live_tools_against_lockfile
+from .client_configuration import (
+    ClientConfigurationError,
+    ServerLaunchConfiguration,
+    load_server_launch_configurations,
+    select_server_launch_configuration,
+)
 from .lockfile import build_lockfile, load_lockfile, save_lockfile
 
 DEFAULT_LOCKFILE_PATH = "mcp.lock.json"
+
+
+def add_server_selection_arguments(command_parser: argparse.ArgumentParser) -> None:
+    command_parser.add_argument(
+        "--config",
+        default=None,
+        help=(
+            "Path to an MCP client configuration file (.mcp.json, Claude Code, "
+            "Cursor, or VS Code format); the server command is read from it "
+            "instead of being given after --."
+        ),
+    )
+    command_parser.add_argument(
+        "--server",
+        default=None,
+        help="Name of the server to use from --config (required when the file defines more than one).",
+    )
+    command_parser.add_argument(
+        "server_command",
+        nargs=argparse.REMAINDER,
+        help="Server command to run, after --, e.g. -- python3 server.py",
+    )
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -32,6 +60,8 @@ def build_argument_parser() -> argparse.ArgumentParser:
         default=DEFAULT_LOCKFILE_PATH,
         help=f"Lockfile path to write (default: {DEFAULT_LOCKFILE_PATH}).",
     )
+    add_server_selection_arguments(snapshot_parser)
+
     audit_parser = subcommand_parsers.add_parser(
         "audit", help="Re-query a server and fail if it differs from its lockfile."
     )
@@ -45,17 +75,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Also fail the audit when an audit-rule warning fires.",
     )
-    audit_parser.add_argument(
-        "server_command",
-        nargs=argparse.REMAINDER,
-        help="Server command to run, after --, e.g. -- python3 server.py",
-    )
-
-    snapshot_parser.add_argument(
-        "server_command",
-        nargs=argparse.REMAINDER,
-        help="Server command to run, after --, e.g. -- python3 server.py",
-    )
+    add_server_selection_arguments(audit_parser)
     return argument_parser
 
 
@@ -66,23 +86,75 @@ def clean_server_command(raw_server_command: list[str]) -> list[str]:
     return command_parts
 
 
+def resolve_server_launch_configuration(
+    arguments: argparse.Namespace,
+    fallback_server_command: list[str] | None = None,
+) -> ServerLaunchConfiguration:
+    """Resolve how to launch the server for this command.
+
+    Priority: an explicit --config file, then a command given after --,
+    then (for audit) the command recorded in the lockfile itself.
+    Environment variable values from a client configuration are used to
+    launch the server only and are never written to the lockfile.
+    """
+    explicit_server_command = clean_server_command(arguments.server_command)
+    if arguments.config:
+        if explicit_server_command:
+            raise ClientConfigurationError(
+                "give either --config or a server command after --, not both"
+            )
+        server_launch_configurations = load_server_launch_configurations(
+            Path(arguments.config)
+        )
+        return select_server_launch_configuration(
+            server_launch_configurations, arguments.server
+        )
+    if arguments.server:
+        raise ClientConfigurationError("--server only makes sense together with --config")
+    if explicit_server_command:
+        return ServerLaunchConfiguration(
+            server_name="", server_command=explicit_server_command
+        )
+    if fallback_server_command:
+        return ServerLaunchConfiguration(
+            server_name="", server_command=list(fallback_server_command)
+        )
+    raise ClientConfigurationError(
+        "a server is required: give --config <file> or a server command after --"
+    )
+
+
+def open_server_client(
+    server_launch_configuration: ServerLaunchConfiguration,
+) -> StandardInputOutputServerClient:
+    return StandardInputOutputServerClient(
+        server_launch_configuration.server_command,
+        environment_variables=server_launch_configuration.environment_variables,
+    )
+
+
 def run_snapshot_command(arguments: argparse.Namespace) -> int:
-    server_command = clean_server_command(arguments.server_command)
-    if not server_command:
-        print("error: a server command is required, after --", file=sys.stderr)
+    try:
+        server_launch_configuration = resolve_server_launch_configuration(arguments)
+    except ClientConfigurationError as configuration_error:
+        print(f"error: {configuration_error}", file=sys.stderr)
         return 2
     try:
-        with StandardInputOutputServerClient(server_command) as server_client:
+        with open_server_client(server_launch_configuration) as server_client:
             server_information = server_client.initialize_server_connection()
             tool_definitions = server_client.list_tools_from_server()
     except ServerCommunicationError as communication_error:
         print(f"error: {communication_error}", file=sys.stderr)
         return 2
     lockfile_document = build_lockfile(
-        server_command,
+        server_launch_configuration.server_command,
         server_information.get("serverInfo") or {},
         tool_definitions,
     )
+    if server_launch_configuration.server_name:
+        lockfile_document["server_name_from_client_configuration"] = (
+            server_launch_configuration.server_name
+        )
     lockfile_path = Path(arguments.out)
     save_lockfile(lockfile_document, lockfile_path)
     tool_count = len(lockfile_document["tools"])
@@ -93,10 +165,6 @@ def run_snapshot_command(arguments: argparse.Namespace) -> int:
 
 
 def run_audit_command(arguments: argparse.Namespace) -> int:
-    server_command = clean_server_command(arguments.server_command)
-    if not server_command:
-        print("error: a server command is required, after --", file=sys.stderr)
-        return 2
     lockfile_path = Path(arguments.lockfile)
     try:
         lockfile_document = load_lockfile(lockfile_path)
@@ -104,7 +172,15 @@ def run_audit_command(arguments: argparse.Namespace) -> int:
         print(f"error: cannot read lockfile {lockfile_path}: {lockfile_error}", file=sys.stderr)
         return 2
     try:
-        with StandardInputOutputServerClient(server_command) as server_client:
+        server_launch_configuration = resolve_server_launch_configuration(
+            arguments,
+            fallback_server_command=lockfile_document.get("server_command") or None,
+        )
+    except ClientConfigurationError as configuration_error:
+        print(f"error: {configuration_error}", file=sys.stderr)
+        return 2
+    try:
+        with open_server_client(server_launch_configuration) as server_client:
             server_client.initialize_server_connection()
             live_tool_definitions = server_client.list_tools_from_server()
     except ServerCommunicationError as communication_error:

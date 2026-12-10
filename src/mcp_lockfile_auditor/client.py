@@ -7,6 +7,7 @@ list its tools. No third-party dependencies.
 from __future__ import annotations
 
 import json
+import os
 import queue
 import subprocess
 import threading
@@ -24,8 +25,14 @@ class ServerCommunicationError(RuntimeError):
 class StandardInputOutputServerClient:
     """Talks to one MCP server process over its standard input and output."""
 
-    def __init__(self, server_command: list[str], response_timeout_seconds: float = 30.0):
+    def __init__(
+        self,
+        server_command: list[str],
+        response_timeout_seconds: float = 30.0,
+        environment_variables: dict[str, str] | None = None,
+    ):
         self.server_command = server_command
+        self.environment_variables = dict(environment_variables or {})
         self.response_timeout_seconds = response_timeout_seconds
         self.server_process: subprocess.Popen[str] | None = None
         self.response_queues_by_request_identifier: dict[Any, queue.Queue] = {}
@@ -44,8 +51,10 @@ class StandardInputOutputServerClient:
 
     def start_server(self) -> None:
         try:
+            process_environment = {**os.environ, **self.environment_variables}
             self.server_process = subprocess.Popen(
                 self.server_command,
+                env=process_environment,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
