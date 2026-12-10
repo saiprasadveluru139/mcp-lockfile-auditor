@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-lockfile-auditor"
+version = "0.1.0"
+description = "Pin MCP servers in a lockfile and audit them in CI for tool, description, and schema changes — the rug-pull check MCP is missing."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Sai Prasad Veluru" }]
+keywords = ["mcp", "model-context-protocol", "lockfile", "audit", "security", "ci"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = []
+
+[project.scripts]
+mcp-lockfile-auditor = "mcp_lockfile_auditor.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://github.com/saiprasadveluru139/mcp-lockfile-auditor"
+Repository = "https://github.com/saiprasadveluru139/mcp-lockfile-auditor"
+Changelog = "https://github.com/saiprasadveluru139/mcp-lockfile-auditor/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
