@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions follow
 semantic versioning.
 
+## [0.2.0] - 2026-12-10
+
+- `snapshot` and `audit` accept `--config <file>`: the server command is
+  read from an MCP client configuration file instead of being repeated
+  after `--`. Both dialects in wide use are supported — `mcpServers`
+  (Claude Code, Cursor, and the shared `.mcp.json` format) and `servers`
+  (VS Code). `--server <name>` chooses one server when the file defines
+  several; a file with exactly one server needs no `--server`.
+- Environment variables from the configuration entry's `env` object are
+  passed to the server process when it launches. Their values are never
+  written into the lockfile; the lockfile records the command and, for a
+  configuration snapshot, the server's name only.
+- `audit` with neither `--config` nor a command after `--` now re-runs
+  the command recorded in the lockfile itself, so the common CI step is
+  just `mcp-lockfile-auditor audit`.
+- Remote (HTTP) configuration entries are rejected with a clear error:
+  this version audits stdio servers only.
+- Bundled `examples/example_client_configuration.json` shows the format.
+
 ## [0.1.0] - 2026-12-10
 
 First release.

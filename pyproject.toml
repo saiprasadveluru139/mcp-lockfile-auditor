@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp-lockfile-auditor"
-version = "0.1.0"
+version = "0.2.0"
 description = "Pin MCP servers in a lockfile and audit them in CI for tool, description, and schema changes — the rug-pull check MCP is missing."
 readme = "README.md"
 requires-python = ">=3.11"

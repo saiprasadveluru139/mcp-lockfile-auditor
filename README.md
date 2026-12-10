@@ -46,6 +46,24 @@ mcp-lockfile-auditor audit --lockfile mcp.lock.json -- python3 examples/demo_ser
 
 Commit `mcp.lock.json` to your repository. When an audit fails because a server legitimately released a new version, review the printed diff, then re-run `snapshot` to pin the new state — accepting a change becomes an explicit, committed act.
 
+## Using your existing client configuration
+
+If your MCP servers are already configured for a client, you do not need to repeat the launch command. Both configuration dialects in wide use work — `mcpServers` (Claude Code, Cursor, and the shared `.mcp.json` format) and `servers` (VS Code):
+
+```bash
+# Pin the server named "demo" from a client configuration file.
+mcp-lockfile-auditor snapshot --config .mcp.json --server demo
+
+# Audit it the same way.
+mcp-lockfile-auditor audit --config .mcp.json --server demo
+
+# Or audit with no server argument at all: audit re-runs the command
+# recorded in the lockfile itself.
+mcp-lockfile-auditor audit
+```
+
+`--server` is required only when the file defines more than one server. Environment variables from the entry's `env` object are passed to the server process when it launches; their values are never written into the lockfile. A runnable example is in `examples/example_client_configuration.json`. Remote (HTTP) configuration entries are rejected with a clear error — this version audits stdio servers only.
+
 ## What it does
 
 - **`snapshot`** — Starts a server over stdio, runs `initialize` and `tools/list`, and writes a lockfile (`mcp.lock.json` by default) pinning every tool's name, full description, description SHA-256 hash, full input schema, and schema SHA-256 hash. Schema hashes are computed over canonical JSON, so reordering schema properties never causes a false alarm. The full text is stored alongside the hashes so a failed audit can show exactly what changed.
@@ -56,7 +74,7 @@ Exit codes for `audit`: **0** means every tool matches (warnings may still be pr
 
 ## Limitations
 
-- Snapshot and audit work over stdio only, which is how most MCP servers are launched from client configurations. Auditing a server over HTTP is not supported in this version.
+- Snapshot and audit work over stdio only, which is how most MCP servers are launched from client configurations. Auditing a server over HTTP is not supported in this version; remote entries in a client configuration file are rejected with a clear error rather than silently skipped.
 - The auditor compares tool names, descriptions, and input schemas. It does not call tools, and it does not inspect a server's behavior or responses.
 
 ## Contributing
