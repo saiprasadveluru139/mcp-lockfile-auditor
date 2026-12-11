@@ -46,12 +46,34 @@ def test_vs_code_servers_dialect_is_parsed(tmp_path):
     assert configurations[0].environment_variables == {}
 
 
-def test_remote_server_entry_is_rejected_with_a_clear_error(tmp_path):
+def test_remote_server_entry_is_parsed_with_url_and_headers(tmp_path):
     configuration_file_path = write_configuration_file(
         tmp_path,
-        {"mcpServers": {"hosted": {"type": "http", "url": "https://example.invalid/mcp"}}},
+        {
+            "mcpServers": {
+                "hosted": {
+                    "type": "http",
+                    "url": "https://example.invalid/mcp",
+                    "headers": {"Authorization": "Bearer test-token"},
+                }
+            }
+        },
     )
-    with pytest.raises(ClientConfigurationError, match="remote"):
+    configurations = load_server_launch_configurations(configuration_file_path)
+    assert configurations[0].server_name == "hosted"
+    assert configurations[0].server_url == "https://example.invalid/mcp"
+    assert configurations[0].server_command == []
+    assert configurations[0].additional_request_headers == {
+        "Authorization": "Bearer test-token"
+    }
+
+
+def test_remote_server_entry_with_a_non_http_url_is_rejected(tmp_path):
+    configuration_file_path = write_configuration_file(
+        tmp_path,
+        {"mcpServers": {"hosted": {"type": "http", "url": "ftp://example.invalid/mcp"}}},
+    )
+    with pytest.raises(ClientConfigurationError, match="not .*http"):
         load_server_launch_configurations(configuration_file_path)
 
 

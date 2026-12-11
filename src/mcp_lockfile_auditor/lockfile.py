@@ -36,18 +36,27 @@ def build_lockfile(
     server_command: list[str],
     server_information: dict[str, Any],
     tool_definitions: list[dict[str, Any]],
+    server_url: str = "",
 ) -> dict[str, Any]:
-    """Build a complete lockfile document for one server snapshot."""
+    """Build a complete lockfile document for one server snapshot.
+
+    A stdio snapshot records ``server_command``; an HTTP snapshot records
+    ``server_url`` instead, so a later bare ``audit`` re-checks the same
+    endpoint. Header values used to reach the server are never recorded.
+    """
     sorted_tool_definitions = sorted(
         tool_definitions, key=lambda tool_definition: tool_definition.get("name") or ""
     )
-    return {
+    lockfile_document: dict[str, Any] = {
         "lockfile_format_version": LOCKFILE_FORMAT_VERSION,
         "created_by": f"mcp-lockfile-auditor {__version__}",
         "server_command": server_command,
         "server_information": server_information,
         "tools": [build_tool_lock_entry(tool) for tool in sorted_tool_definitions],
     }
+    if server_url:
+        lockfile_document["server_url"] = server_url
+    return lockfile_document
 
 
 def save_lockfile(lockfile_document: dict[str, Any], lockfile_path: Path) -> None:

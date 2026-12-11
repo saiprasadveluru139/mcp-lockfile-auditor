@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .client import ServerCommunicationError, StandardInputOutputServerClient
+from .http_client import HttpServerClient
 from .auditor import collect_audit_warnings_for_tools, compare_live_tools_against_lockfile
 from .client_configuration import (
     ClientConfigurationError,
@@ -33,6 +34,14 @@ def add_server_selection_arguments(command_parser: argparse.ArgumentParser) -> N
         "--server",
         default=None,
         help="Name of the server to use from --config (required when the file defines more than one).",
+    )
+    command_parser.add_argument(
+        "--server-url",
+        default=None,
+        help=(
+            "URL of a remote MCP server served over HTTP (streamable HTTP, "
+            "with legacy HTTP+SSE fallback), instead of a stdio command."
+        ),
     )
     command_parser.add_argument(
         "server_command",
@@ -89,19 +98,21 @@ def clean_server_command(raw_server_command: list[str]) -> list[str]:
 def resolve_server_launch_configuration(
     arguments: argparse.Namespace,
     fallback_server_command: list[str] | None = None,
+    fallback_server_url: str | None = None,
 ) -> ServerLaunchConfiguration:
-    """Resolve how to launch the server for this command.
+    """Resolve how to reach the server for this command.
 
-    Priority: an explicit --config file, then a command given after --,
-    then (for audit) the command recorded in the lockfile itself.
-    Environment variable values from a client configuration are used to
-    launch the server only and are never written to the lockfile.
+    Priority: an explicit --config file, then --server-url, then a
+    command given after --, then (for audit) the command or URL recorded
+    in the lockfile itself. Environment variable values and header
+    values from a client configuration are used to reach the server only
+    and are never written to the lockfile.
     """
     explicit_server_command = clean_server_command(arguments.server_command)
     if arguments.config:
-        if explicit_server_command:
+        if explicit_server_command or arguments.server_url:
             raise ClientConfigurationError(
-                "give either --config or a server command after --, not both"
+                "give either --config or a server command / --server-url, not both"
             )
         server_launch_configurations = load_server_launch_configurations(
             Path(arguments.config)
@@ -111,22 +122,46 @@ def resolve_server_launch_configuration(
         )
     if arguments.server:
         raise ClientConfigurationError("--server only makes sense together with --config")
+    if arguments.server_url:
+        if explicit_server_command:
+            raise ClientConfigurationError(
+                "give either --server-url or a server command after --, not both"
+            )
+        if not arguments.server_url.startswith(("http://", "https://")):
+            raise ClientConfigurationError(
+                "--server-url must be an http:// or https:// URL"
+            )
+        return ServerLaunchConfiguration(
+            server_name="", server_command=[], server_url=arguments.server_url
+        )
     if explicit_server_command:
         return ServerLaunchConfiguration(
             server_name="", server_command=explicit_server_command
+        )
+    if fallback_server_url:
+        return ServerLaunchConfiguration(
+            server_name="", server_command=[], server_url=fallback_server_url
         )
     if fallback_server_command:
         return ServerLaunchConfiguration(
             server_name="", server_command=list(fallback_server_command)
         )
     raise ClientConfigurationError(
-        "a server is required: give --config <file> or a server command after --"
+        "a server is required: give --config <file>, --server-url <url>, "
+        "or a server command after --"
     )
 
 
 def open_server_client(
     server_launch_configuration: ServerLaunchConfiguration,
-) -> StandardInputOutputServerClient:
+) -> StandardInputOutputServerClient | HttpServerClient:
+    if server_launch_configuration.server_url:
+        return HttpServerClient(
+            server_launch_configuration.server_url,
+            additional_request_headers=(
+                server_launch_configuration.additional_request_headers
+            ),
+        )
     return StandardInputOutputServerClient(
         server_launch_configuration.server_command,
         environment_variables=server_launch_configuration.environment_variables,
@@ -150,6 +185,7 @@ def run_snapshot_command(arguments: argparse.Namespace) -> int:
         server_launch_configuration.server_command,
         server_information.get("serverInfo") or {},
         tool_definitions,
+        server_url=server_launch_configuration.server_url,
     )
     if server_launch_configuration.server_name:
         lockfile_document["server_name_from_client_configuration"] = (
@@ -175,6 +211,7 @@ def run_audit_command(arguments: argparse.Namespace) -> int:
         server_launch_configuration = resolve_server_launch_configuration(
             arguments,
             fallback_server_command=lockfile_document.get("server_command") or None,
+            fallback_server_url=lockfile_document.get("server_url") or None,
         )
     except ClientConfigurationError as configuration_error:
         print(f"error: {configuration_error}", file=sys.stderr)

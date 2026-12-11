@@ -19,12 +19,25 @@ Both shapes describe a stdio server the same way inside each entry::
       }
     }
 
+An entry may instead describe a remote server::
+
+    {
+      "mcpServers": {
+        "hosted": {
+          "type": "http",
+          "url": "https://example.com/mcp",
+          "headers": {"Authorization": "Bearer ..."}
+        }
+      }
+    }
+
 This module turns one of those entries into a launch description the rest
 of the tool can use, so ``snapshot`` and ``audit`` can run against the
 server a team already has configured instead of requiring the command to
 be repeated on the command line. Environment variable *values* from the
-configuration are passed to the server process only; they are never
-written into the lockfile.
+configuration are passed to the server process only, and header *values*
+are sent with HTTP requests only; neither is ever written into the
+lockfile.
 """
 
 from __future__ import annotations
@@ -45,11 +58,18 @@ class ClientConfigurationError(ValueError):
 
 @dataclass
 class ServerLaunchConfiguration:
-    """Everything needed to launch one configured MCP server."""
+    """Everything needed to reach one configured MCP server.
+
+    A stdio server fills ``server_command``; a remote server fills
+    ``server_url`` (and optionally ``additional_request_headers``).
+    Exactly one of the two is set.
+    """
 
     server_name: str
     server_command: list[str]
     environment_variables: dict[str, str] = field(default_factory=dict)
+    server_url: str = ""
+    additional_request_headers: dict[str, str] = field(default_factory=dict)
 
 
 def build_server_launch_configuration(
@@ -62,10 +82,7 @@ def build_server_launch_configuration(
         )
     entry_type = str(server_entry.get("type") or "stdio").lower()
     if entry_type in REMOTE_SERVER_ENTRY_TYPES or "url" in server_entry:
-        raise ClientConfigurationError(
-            f"server {server_name!r} is a remote (HTTP) server; "
-            "this version audits stdio servers only"
-        )
+        return build_remote_server_launch_configuration(server_name, server_entry)
     command_name = server_entry.get("command")
     if not isinstance(command_name, str) or not command_name.strip():
         raise ClientConfigurationError(
@@ -92,6 +109,35 @@ def build_server_launch_configuration(
         server_name=server_name,
         server_command=[command_name, *argument_values],
         environment_variables=environment_variables,
+    )
+
+
+def build_remote_server_launch_configuration(
+    server_name: str, server_entry: dict[str, Any]
+) -> ServerLaunchConfiguration:
+    """Build a launch configuration for one remote (HTTP) server entry."""
+    server_url = server_entry.get("url")
+    if not isinstance(server_url, str) or not server_url.startswith(
+        ("http://", "https://")
+    ):
+        raise ClientConfigurationError(
+            f"server {server_name!r} is a remote server but its 'url' is not "
+            "an http:// or https:// URL"
+        )
+    header_values = server_entry.get("headers") or {}
+    if not isinstance(header_values, dict):
+        raise ClientConfigurationError(
+            f"server {server_name!r} has a 'headers' value that is not an object"
+        )
+    additional_request_headers = {
+        str(header_name): str(header_value)
+        for header_name, header_value in header_values.items()
+    }
+    return ServerLaunchConfiguration(
+        server_name=server_name,
+        server_command=[],
+        server_url=server_url,
+        additional_request_headers=additional_request_headers,
     )
 
 
