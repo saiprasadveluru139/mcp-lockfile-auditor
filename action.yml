@@ -1,0 +1,93 @@
+name: "MCP Lockfile Auditor"
+description: >-
+  Audit a live MCP server against its committed lockfile and fail the job
+  when a tool, description, or input schema changed since the lockfile was
+  written — the rug-pull check for MCP servers.
+author: "Sai Prasad Veluru"
+
+inputs:
+  lockfile-path:
+    description: "Path to the committed lockfile to audit against."
+    required: false
+    default: "mcp.lock.json"
+  configuration-file-path:
+    description: >-
+      Path to an MCP client configuration file (.mcp.json, Claude Code,
+      Cursor, or VS Code format) to read the server definition from.
+      Leave empty to use server-command, server-url, or the definition
+      recorded in the lockfile itself.
+    required: false
+    default: ""
+  server-name:
+    description: >-
+      Name of the server to audit when the configuration file defines
+      more than one server.
+    required: false
+    default: ""
+  server-url:
+    description: >-
+      URL of a remote MCP server served over HTTP, instead of a stdio
+      command or a configuration file.
+    required: false
+    default: ""
+  server-command:
+    description: >-
+      Command that launches the MCP server over stdio, for example
+      "python3 server.py". Leave empty to use configuration-file-path,
+      server-url, or the command recorded in the lockfile itself.
+    required: false
+    default: ""
+  strict:
+    description: >-
+      When "true", audit-rule warnings (shell-like tool names, empty
+      descriptions, instruction-like phrases in descriptions) also fail
+      the job.
+    required: false
+    default: "false"
+  python-version:
+    description: "Python version to install the auditor with."
+    required: false
+    default: "3.12"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install the auditor from this action's own checkout
+      shell: bash
+      run: python -m pip install "${{ github.action_path }}"
+
+    - name: Audit the live server against the lockfile
+      shell: bash
+      env:
+        LOCKFILE_PATH: ${{ inputs.lockfile-path }}
+        CONFIGURATION_FILE_PATH: ${{ inputs.configuration-file-path }}
+        SERVER_NAME: ${{ inputs.server-name }}
+        SERVER_URL: ${{ inputs.server-url }}
+        SERVER_COMMAND: ${{ inputs.server-command }}
+        STRICT: ${{ inputs.strict }}
+      run: |
+        audit_arguments=(audit --lockfile "${LOCKFILE_PATH}")
+        if [ "${STRICT}" = "true" ]; then
+          audit_arguments+=(--strict)
+        fi
+        if [ -n "${CONFIGURATION_FILE_PATH}" ]; then
+          audit_arguments+=(--config "${CONFIGURATION_FILE_PATH}")
+          if [ -n "${SERVER_NAME}" ]; then
+            audit_arguments+=(--server "${SERVER_NAME}")
+          fi
+        elif [ -n "${SERVER_URL}" ]; then
+          audit_arguments+=(--server-url "${SERVER_URL}")
+        elif [ -n "${SERVER_COMMAND}" ]; then
+          read -r -a server_command_words <<< "${SERVER_COMMAND}"
+          audit_arguments+=(-- "${server_command_words[@]}")
+        fi
+        mcp-lockfile-auditor "${audit_arguments[@]}"
+
+branding:
+  icon: "lock"
+  color: "red"

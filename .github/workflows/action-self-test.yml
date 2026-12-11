@@ -1,0 +1,51 @@
+name: action self-test
+
+# Exercises the GitHub Action in this repository (action.yml) the way a
+# user would: snapshot the bundled demo server into a lockfile, audit the
+# unchanged server through the action (must pass), then audit the changed
+# rug-pull variant through the action (must fail).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  action-self-test:
+    name: GitHub Action audits the demo server
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Snapshot the demo server into a lockfile
+        run: |
+          python -m pip install .
+          mcp-lockfile-auditor snapshot --out mcp.lock.json -- python3 examples/demo_server.py
+
+      - name: Audit the unchanged demo server through the action (must pass)
+        uses: ./
+        with:
+          lockfile-path: mcp.lock.json
+          server-command: "python3 examples/demo_server.py"
+
+      - name: Audit the changed demo server through the action (must fail)
+        id: audit-changed-server
+        continue-on-error: true
+        uses: ./
+        with:
+          lockfile-path: mcp.lock.json
+          server-command: "python3 examples/demo_server_changed.py"
+
+      - name: Confirm the changed-server audit failed
+        run: |
+          if [ "${{ steps.audit-changed-server.outcome }}" != "failure" ]; then
+            echo "::error::The action passed against the changed demo server; it should have failed."
+            exit 1
+          fi
+          echo "The action correctly failed against the changed demo server."

@@ -1,0 +1,42 @@
+# Example GitHub Actions workflow for a repository that uses MCP servers.
+#
+# Copy this file to .github/workflows/mcp-audit.yml in your own
+# repository, commit your mcp.lock.json next to it, and adjust the
+# `with:` block to match how your server is reached. The job fails when
+# the live server's tools, descriptions, or input schemas no longer
+# match the lockfile.
+name: mcp audit
+
+on:
+  push:
+  pull_request:
+  # Hosted servers can change at any time, not only when you push:
+  # a weekly run catches a change nobody on your team made.
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Option 1: audit a stdio server by its launch command.
+      - name: Audit the server against its lockfile
+        uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0
+        with:
+          lockfile-path: mcp.lock.json
+          server-command: "python3 server.py"
+
+      # Option 2: audit the server named in your client configuration.
+      # - uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0
+      #   with:
+      #     lockfile-path: mcp.lock.json
+      #     configuration-file-path: .mcp.json
+      #     server-name: my-server
+
+      # Option 3: audit a hosted server by URL.
+      # - uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0
+      #   with:
+      #     lockfile-path: mcp.lock.json
+      #     server-url: https://example.com/mcp
