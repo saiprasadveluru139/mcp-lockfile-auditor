@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions follow
 semantic versioning.
 
+## [1.0.0] - 2026-12-10
+
+First stable release. No new features and no behavior changes from
+0.4.0 — 1.0.0 marks the version-1 scope complete and the public
+surface stable:
+
+- `snapshot` and `audit` for MCP servers over stdio and over HTTP
+  (streamable HTTP with automatic legacy HTTP+SSE fallback).
+- Server selection by launch command, by `--server-url`, or from an
+  MCP client configuration file (`mcpServers` and VS Code `servers`
+  dialects, local and remote entries); a bare `audit` re-checks the
+  command or URL recorded in the lockfile.
+- The lockfile format (`mcp.lock.json`), the audit exit codes
+  (0 = match, 1 = change or strict warning, 2 = audit could not run),
+  and the GitHub Action's inputs are the stable 1.x surface.
+- The GitHub Action reference in the README and in
+  `examples/audit_workflow.yml` now points at `@v1.0.0`.
+
 ## [0.4.0] - 2026-12-10
 
 - GitHub Action: the repository now ships a composite action
