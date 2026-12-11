@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions follow
 semantic versioning.
 
+## [0.4.0] - 2026-12-10
+
+- GitHub Action: the repository now ships a composite action
+  (`action.yml`) so a workflow can run an audit in one step —
+  `uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0` with a
+  `lockfile-path` and one way of reaching the server (`server-command`,
+  `configuration-file-path` with an optional `server-name`, or
+  `server-url`). A `strict` input turns audit-rule warnings into
+  failures. The action installs the auditor from its own checkout, so
+  the version audited with is exactly the action ref pinned in the
+  workflow.
+- A self-test workflow runs on every push: it snapshots the bundled
+  demo server, audits the unchanged server through the action (must
+  pass), and audits the changed rug-pull variant through the action
+  (must fail).
+- `examples/audit_workflow.yml` shows all three ways to call the
+  action from another repository, including a weekly scheduled run —
+  hosted servers can change when nobody on your team pushed anything.
+
 ## [0.3.0] - 2026-12-10
 
 - HTTP transport: `snapshot` and `audit` accept `--server-url <url>`

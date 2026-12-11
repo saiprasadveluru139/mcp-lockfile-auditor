@@ -79,6 +79,20 @@ mcp-lockfile-auditor audit
 
 The client speaks streamable HTTP (the current transport, including session identifiers and server-sent-events responses) and falls back automatically to the legacy HTTP+SSE transport when a server does not accept streamable POSTs. The repository ships an HTTP demo server (`examples/demo_http_server.py`, with a `--changed` variant) so the whole loop runs locally.
 
+## Running the audit in GitHub Actions
+
+The repository is also a GitHub Action, so the audit takes one step in a workflow — no install step to maintain:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0
+  with:
+    lockfile-path: mcp.lock.json
+    server-command: "python3 server.py"
+```
+
+Instead of `server-command`, give `configuration-file-path` (with `server-name` when the file defines several servers) or `server-url` for a hosted server; with none of them, the audit re-checks the command or URL recorded in the lockfile. Set `strict: "true"` to fail on audit-rule warnings as well as changes. The action installs the auditor from its own checkout, so the version you audit with is exactly the ref you pinned. A complete example, including a weekly scheduled run for hosted servers, is in `examples/audit_workflow.yml`.
+
 ## What it does
 
 - **`snapshot`** — Connects to a server over stdio or HTTP, runs `initialize` and `tools/list`, and writes a lockfile (`mcp.lock.json` by default) pinning every tool's name, full description, description SHA-256 hash, full input schema, and schema SHA-256 hash. Schema hashes are computed over canonical JSON, so reordering schema properties never causes a false alarm. The full text is stored alongside the hashes so a failed audit can show exactly what changed.
