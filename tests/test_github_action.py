@@ -69,4 +69,4 @@ def test_self_test_workflow_audits_both_demo_servers_through_the_action() -> Non
 
 
 def test_example_workflow_shows_the_published_action_reference() -> None:
-    assert "uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0" in EXAMPLE_WORKFLOW_TEXT
+    assert "uses: saiprasadveluru139/mcp-lockfile-auditor@v1.0.0" in EXAMPLE_WORKFLOW_TEXT

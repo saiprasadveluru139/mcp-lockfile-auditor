@@ -85,7 +85,7 @@ The repository is also a GitHub Action, so the audit takes one step in a workflo
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0
+- uses: saiprasadveluru139/mcp-lockfile-auditor@v1.0.0
   with:
     lockfile-path: mcp.lock.json
     server-command: "python3 server.py"

@@ -23,20 +23,20 @@ jobs:
 
       # Option 1: audit a stdio server by its launch command.
       - name: Audit the server against its lockfile
-        uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0
+        uses: saiprasadveluru139/mcp-lockfile-auditor@v1.0.0
         with:
           lockfile-path: mcp.lock.json
           server-command: "python3 server.py"
 
       # Option 2: audit the server named in your client configuration.
-      # - uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0
+      # - uses: saiprasadveluru139/mcp-lockfile-auditor@v1.0.0
       #   with:
       #     lockfile-path: mcp.lock.json
       #     configuration-file-path: .mcp.json
       #     server-name: my-server
 
       # Option 3: audit a hosted server by URL.
-      # - uses: saiprasadveluru139/mcp-lockfile-auditor@v0.4.0
+      # - uses: saiprasadveluru139/mcp-lockfile-auditor@v1.0.0
       #   with:
       #     lockfile-path: mcp.lock.json
       #     server-url: https://example.com/mcp
