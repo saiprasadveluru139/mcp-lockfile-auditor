@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions follow
 semantic versioning.
 
+## [0.3.0] - 2026-12-10
+
+- HTTP transport: `snapshot` and `audit` accept `--server-url <url>`
+  for remote MCP servers. The client speaks streamable HTTP (session
+  identifiers and server-sent-events responses included) and falls back
+  automatically to the legacy HTTP+SSE transport when a server does not
+  accept streamable POSTs.
+- Client configuration files may now define remote servers: an entry
+  with a `url` (optionally with a `headers` object) is audited over
+  HTTP instead of being rejected. Header values are sent with each
+  request and are never written into the lockfile — the same rule as
+  `env` values for stdio servers.
+- Lockfiles for HTTP servers record `server_url` instead of a command,
+  so a bare `mcp-lockfile-auditor audit` re-checks the recorded
+  endpoint, exactly as it re-runs the recorded command for stdio
+  servers.
+- Bundled `examples/demo_http_server.py` serves the demo tools over
+  streamable HTTP (with a `--changed` rug-pull variant), and
+  `examples/example_remote_client_configuration.json` shows the remote
+  configuration format.
+
 ## [0.2.0] - 2026-12-10
 
 - `snapshot` and `audit` accept `--config <file>`: the server command is

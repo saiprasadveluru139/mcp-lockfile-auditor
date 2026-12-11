@@ -62,11 +62,26 @@ mcp-lockfile-auditor audit --config .mcp.json --server demo
 mcp-lockfile-auditor audit
 ```
 
-`--server` is required only when the file defines more than one server. Environment variables from the entry's `env` object are passed to the server process when it launches; their values are never written into the lockfile. A runnable example is in `examples/example_client_configuration.json`. Remote (HTTP) configuration entries are rejected with a clear error — this version audits stdio servers only.
+`--server` is required only when the file defines more than one server. Environment variables from the entry's `env` object are passed to the server process when it launches; their values are never written into the lockfile. A runnable example is in `examples/example_client_configuration.json`. Remote entries work too: an entry with a `url` (and optionally a `headers` object, whose values are sent with each request but never written into the lockfile) is audited over HTTP, and the lockfile records the URL instead of a command.
+
+## Auditing a server over HTTP
+
+Hosted MCP servers are reached by URL instead of a launch command. Pass `--server-url`:
+
+```bash
+# Pin the hosted server after reviewing it.
+mcp-lockfile-auditor snapshot --server-url https://example.com/mcp
+
+# Audit it the same way — or with no server argument at all: the
+# lockfile records the URL, and audit re-checks that endpoint.
+mcp-lockfile-auditor audit
+```
+
+The client speaks streamable HTTP (the current transport, including session identifiers and server-sent-events responses) and falls back automatically to the legacy HTTP+SSE transport when a server does not accept streamable POSTs. The repository ships an HTTP demo server (`examples/demo_http_server.py`, with a `--changed` variant) so the whole loop runs locally.
 
 ## What it does
 
-- **`snapshot`** — Starts a server over stdio, runs `initialize` and `tools/list`, and writes a lockfile (`mcp.lock.json` by default) pinning every tool's name, full description, description SHA-256 hash, full input schema, and schema SHA-256 hash. Schema hashes are computed over canonical JSON, so reordering schema properties never causes a false alarm. The full text is stored alongside the hashes so a failed audit can show exactly what changed.
+- **`snapshot`** — Connects to a server over stdio or HTTP, runs `initialize` and `tools/list`, and writes a lockfile (`mcp.lock.json` by default) pinning every tool's name, full description, description SHA-256 hash, full input schema, and schema SHA-256 hash. Schema hashes are computed over canonical JSON, so reordering schema properties never causes a false alarm. The full text is stored alongside the hashes so a failed audit can show exactly what changed.
 - **`audit`** — Re-queries the live server and compares it against the lockfile. Any tool added or removed, any description change, and any schema change fails the audit with a human-readable diff. With `--strict`, warnings also fail the audit.
 - **Warnings** — Even when nothing changed, the audit flags risky tools from the same `tools/list` response: shell-like tool names (such as names suggesting `shell`, `exec`, or `subprocess`), empty descriptions, and descriptions containing instruction-like phrases (such as "ignore previous" or "do not tell") — a common tool-poisoning shape. Warnings never call a tool and never inspect your code.
 
@@ -74,8 +89,8 @@ Exit codes for `audit`: **0** means every tool matches (warnings may still be pr
 
 ## Limitations
 
-- Snapshot and audit work over stdio only, which is how most MCP servers are launched from client configurations. Auditing a server over HTTP is not supported in this version; remote entries in a client configuration file are rejected with a clear error rather than silently skipped.
 - The auditor compares tool names, descriptions, and input schemas. It does not call tools, and it does not inspect a server's behavior or responses.
+- For HTTP servers, the lockfile records the URL but not any headers used to reach the server: if a hosted server needs an authorization header, supply it through `--config` on each audit (header values come from the configuration entry's `headers` object and are never stored).
 
 ## Contributing
 
