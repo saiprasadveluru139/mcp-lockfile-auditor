@@ -25,6 +25,20 @@ def test_description_change_is_caught_with_old_and_new_text():
     assert "Add two numbers." in changes[0]["detail"]
 
 
+def test_schema_change_is_caught_with_old_and_new_schema():
+    changed = [
+        dict(BASE_TOOLS[0], inputSchema={"type": "object", "properties": {"a": {"type": "string"}}}),
+        BASE_TOOLS[1],
+    ]
+    changes = compare_live_tools_against_lockfile(locked(), changed)
+    assert [change["kind"] for change in changes] == ["tool.input_schema_changed"]
+    # The detail shows both schemas, the way a description change shows
+    # both texts, so a reviewer can see what widened or narrowed without
+    # opening the lockfile by hand.
+    assert '"number"' in changes[0]["detail"]
+    assert '"string"' in changes[0]["detail"]
+
+
 def test_added_removed_and_schema_changes_are_caught():
     changed = [
         dict(BASE_TOOLS[0], inputSchema={"type": "object", "properties": {"a": {"type": "string"}}}),

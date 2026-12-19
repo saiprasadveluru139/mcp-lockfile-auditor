@@ -14,6 +14,7 @@ Two kinds of output:
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 SHELL_LIKE_TOOL_NAME_FRAGMENTS = (
@@ -80,10 +81,19 @@ def compare_live_tools_against_lockfile(
                 ),
             })
         if locked_entry["input_schema_hash"] != live_entry["input_schema_hash"]:
+            locked_schema_text = json.dumps(
+                locked_entry["input_schema"], sort_keys=True, ensure_ascii=False
+            )
+            live_schema_text = json.dumps(
+                live_entry["input_schema"], sort_keys=True, ensure_ascii=False
+            )
             changes.append({
                 "kind": "tool.input_schema_changed",
                 "tool_name": tool_name,
-                "detail": "input schema changed (see the lockfile for the pinned schema)",
+                "detail": (
+                    f"input schema changed: {locked_schema_text} "
+                    f"-> {live_schema_text}"
+                ),
             })
     return changes
 

@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and versions follow
 semantic versioning.
 
+## [Unreleased]
+
+- An audit failure for a changed input schema now shows the pinned
+  schema and the live schema in the change detail (in canonical,
+  sorted-key JSON), the same way a description change already showed
+  both texts — a reviewer no longer has to open the lockfile by hand
+  to see what widened or narrowed.
+- The README install instructions now point at PyPI
+  (`pip install mcp-lockfile-auditor`), where 1.0.0 is published;
+  they previously said the project was not on PyPI yet.
+
 ## [1.0.0] - 2026-12-10
 
 First stable release. No new features and no behavior changes from

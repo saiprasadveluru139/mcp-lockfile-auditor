@@ -8,10 +8,10 @@ An MCP server you reviewed last month can reconnect today with a different tool 
 
 ## Install
 
-This project is not on PyPI yet. Install it from GitHub:
+Install it from PyPI:
 
 ```bash
-pip install git+https://github.com/saiprasadveluru139/mcp-lockfile-auditor.git
+pip install mcp-lockfile-auditor
 ```
 
 Or from a clone:
